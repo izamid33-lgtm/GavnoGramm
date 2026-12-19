@@ -3660,10 +3660,13 @@ async function startRec() {
   if (dm) return toast(dm);
   recBusy = true;
   let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({audio: {channelCount: 1, noiseSuppression: true, autoGainControl: true}}); }
+  try { stream = await navigator.mediaDevices.getUserMedia({audio: {channelCount: 1, echoCancellation: true, noiseSuppression: false, autoGainControl: false}}); }
   catch { recBusy = false; return toast("Разрешите доступ к микрофону"); }
   vStop(false); playId = null;
-  const c = getCtx(), srcN = c.createMediaStreamSource(stream), proc = c.createScriptProcessor(4096, 1, 1), mute = c.createGain();
+  const c = getCtx();
+  try { if (c.state !== "running") await c.resume(); }
+  catch { stream.getTracks().forEach(t => t.stop()); recBusy = false; return toast("Не удалось запустить аудиозапись. Повторите попытку"); }
+  const srcN = c.createMediaStreamSource(stream), proc = c.createScriptProcessor(4096, 1, 1), mute = c.createGain();
   mute.gain.value = 0;
   const r = rec = {stream, srcN, proc, mute, chunks: [], rate: c.sampleRate, to: peer, start: Date.now(), send: false, lvl: 0, stopped: false};
   proc.onaudioprocess = e => {
